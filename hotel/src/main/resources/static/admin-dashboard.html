@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Luxe Admin Command</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        /* GLASSMORPHISM THEME - HIGH CONTRAST */
+        body {
+            background: url('images/dashboard-bg.png') no-repeat center center fixed;
+            background-size: cover;
+            color: #1e293b;
+            /* Dark text for main background */
+            font-family: 'Inter', sans-serif;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: rgba(15, 23, 42, 0.95);
+            /* High opacity dark sidebar */
+            position: fixed;
+            height: 100%;
+            padding-top: 2rem;
+            color: #fff;
+            /* White text for sidebar */
+            box-shadow: 5px 0 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .sidebar h2 {
+            text-align: center;
+            margin-bottom: 2rem;
+            color: #fbbf24;
+            font-weight: 300;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .sidebar a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 1rem 2rem;
+            color: #94a3b8;
+            text-decoration: none;
+            transition: 0.3s;
+            font-weight: 500;
+        }
+
+        .sidebar a:hover,
+        .sidebar a.active {
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            border-left: 3px solid #fbbf24;
+        }
+
+        .main-content {
+            margin-left: 260px;
+            padding: 2.5rem;
+            min-height: 100vh;
+        }
+
+        /* Dark Glass Cards for Contrast */
+        .stat-card-glass {
+            background: rgba(15, 23, 42, 0.85);
+            /* Dark background */
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 1.5rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            transition: transform 0.3s;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-card-glass h3 {
+            margin: 0;
+            font-size: 0.9rem;
+            color: #94a3b8;
+            /* Muted text inside dark card */
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .stat-card-glass p {
+            margin: 5px 0 0;
+            font-size: 2rem;
+            font-weight: 700;
+            color: #fff;
+            /* White text inside dark card */
+        }
+
+        .stat-card-glass .icon {
+            width: 60px;
+            height: 60px;
+            border-radius: 12px;
+            background: rgba(251, 191, 36, 0.2);
+            color: #fbbf24;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 1.5rem;
+        }
+
+        /* Dark Glass Tables */
+        .glass-table-container {
+            background: rgba(15, 23, 42, 0.9);
+            /* Dark background */
+            backdrop-filter: blur(16px);
+            border-radius: 16px;
+            overflow: hidden;
+            padding: 1.5rem;
+            color: #fff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            color: #e2e8f0;
+        }
+
+        th {
+            text-align: left;
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            color: #94a3b8;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+        }
+
+        td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Buttons & Forms */
+        .btn-glass {
+            background: rgba(251, 191, 36, 0.9);
+            color: #000;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: 0.3s;
+        }
+
+        .btn-glass:hover {
+            background: #fbbf24;
+            box-shadow: 0 0 15px rgba(251, 191, 36, 0.4);
+        }
+
+        .tab-content {
+            display: none;
+            margin-top: 1rem;
+        }
+
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.4s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Modal Overrides */
+        .modal {
+            background-color: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Modal Styles - Restored */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(8px);
+        }
+
+        .modal-content {
+            background: #1e293b;
+            margin: 10% auto;
+            padding: 2rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            width: 50%;
+            border-radius: 12px;
+            position: relative;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            color: #fff;
+        }
+
+        .close {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .close:hover {
+            color: #fbbf24;
+        }
+    </style>
+</head>
+
+<body>
+
+    <aside class="sidebar">
+        <h2>Luxe Command</h2>
+        <a href="#" class="active" onclick="switchTab('overview', this)"><i class="fas fa-chart-pie"></i> Overview</a>
+        <a href="#" onclick="switchTab('reports', this)"><i class="fas fa-chart-line"></i> Reports</a>
+        <a href="#" onclick="switchTab('hotels', this)"><i class="fas fa-hotel"></i> Hotels</a>
+        <a href="#" onclick="switchTab('users', this)"><i class="fas fa-users"></i> Customers</a>
+        <a href="#" style="margin-top:auto; border-top:1px solid rgba(255,255,255,0.1);" onclick="logout()"><i
+                class="fas fa-sign-out-alt"></i> Logout</a>
+    </aside>
+
+    <main class="main-content">
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+            <h1 style="margin-bottom: 2rem;">Dashboard Overview</h1>
+            <div class="stats-grid">
+                <div class="stat-card-glass">
+                    <div class="icon"><i class="fas fa-suitcase"></i></div>
+                    <div>
+                        <h3>Total Bookings</h3>
+                        <p id="total-bookings">-</p>
+                    </div>
+                </div>
+                <div class="stat-card-glass">
+                    <div class="icon"><i class="fas fa-building"></i></div>
+                    <div>
+                        <h3>Active Hotels</h3>
+                        <p id="active-hotels">-</p>
+                    </div>
+                </div>
+                <div class="stat-card-glass">
+                    <div class="icon"><i class="fas fa-gem"></i></div>
+                    <div>
+                        <h3>Revenue</h3>
+                        <p id="total-revenue">$-</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity (Mock) -->
+            <div class="glass-table-container">
+                <h3 style="margin-bottom:1rem; padding-left:1rem;">Real-Time System Log</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Event</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Just now</td>
+                            <td>System Health Check</td>
+                            <td><span style="color:#10b981">Optimal</span></td>
+                        </tr>
+                        <tr>
+                            <td>2 mins ago</td>
+                            <td>Database Backup</td>
+                            <td><span style="color:#10b981">Completed</span></td>
+                        </tr>
+                        <tr>
+                            <td>15 mins ago</td>
+                            <td>New Booking Simulation</td>
+                            <td><span style="color:#fbbf24">Pending</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Reports Tab -->
+        <div id="reports" class="tab-content">
+            <h1 style="margin-bottom: 2rem;">Financial Reports</h1>
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:25px;">
+                <div class="glass-table-container">
+                    <h3 style="margin-bottom:1rem; text-align:center;">Revenue Distribution</h3>
+                    <canvas id="revenueChart"></canvas>
+                </div>
+                <div class="glass-table-container">
+                    <h3 style="margin-bottom:1rem; text-align:center;">Booking Trends (6 Months)</h3>
+                    <canvas id="bookingChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Hotels Tab -->
+        <div id="hotels" class="tab-content">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2rem;">
+                <h1>Manage Hotels</h1>
+                <button class="btn-glass" onclick="openHotelModal()">+ Add Hotel</button>
+            </div>
+            <div class="glass-table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Preview</th>
+                            <th>Property Name</th>
+                            <th>Location</th>
+                            <th>Inventory</th>
+                            <th>Controls</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hotels-list"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Users Tab -->
+        <div id="users" class="tab-content">
+            <h1>Customer Database</h1>
+            <div class="glass-table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User ID</th>
+                            <th>Profile</th>
+                            <th>Contact</th>
+                            <th>Role</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="users-list"></tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modals (Re-used structure, restyled via CSS) -->
+    <div id="hotelModal" class="modal">
+        <div class="modal-content" style="width:500px; border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <h2>New Property</h2>
+                <span style="cursor:pointer; font-size:1.5rem;" onclick="closeModal('hotelModal')">&times;</span>
+            </div>
+            <form onsubmit="handleAddHotel(event)">
+                <input type="text" id="h-name" placeholder="Hotel Name" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <input type="text" id="h-location" placeholder="Location" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <textarea id="h-desc" placeholder="Description" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;"></textarea>
+                <input type="text" id="h-amenities" placeholder="Amenities" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <input type="text" id="h-image" placeholder="Image URL" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <button type="submit" class="btn-glass" style="width:100%;">Create Hotel</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="roomModal" class="modal">
+        <div class="modal-content" style="width:400px; border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <h2>Add Inventory</h2>
+                <span style="cursor:pointer; font-size:1.5rem;" onclick="closeModal('roomModal')">&times;</span>
+            </div>
+            <form onsubmit="handleAddRoom(event)">
+                <input type="hidden" id="r-hotel-id">
+                <input type="text" id="r-type" placeholder="Room Type" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <input type="number" id="r-price" placeholder="Price" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <input type="number" id="r-number" placeholder="Room Number" required
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <input type="text" id="r-image" placeholder="Image URL"
+                    style="width:100%; padding:10px; margin-bottom:10px; background:#0f172a; border:1px solid #334155; color:white; border-radius:4px;">
+                <button type="submit" class="btn-glass" style="width:100%;">Add Room</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Auth Logic
+        if (!state.user || state.user.role !== 'ADMIN') window.location.href = 'index.html';
+
+        loadStats();
+        loadHotels();
+        loadUsers();
+        initCharts();
+
+        function switchTab(id, el) {
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.querySelectorAll('.sidebar a').forEach(a => a.classList.remove('active'));
+            el.classList.add('active');
+        }
+
+        async function loadStats() {
+            const stats = await apiRequest('/admin/dashboard');
+            document.getElementById('total-bookings').innerText = stats.totalBookings;
+            document.getElementById('active-hotels').innerText = stats.activeHotels;
+            document.getElementById('total-revenue').innerText = '$' + stats.totalRevenue.toLocaleString();
+        }
+
+        async function loadHotels() {
+            const hotels = await apiRequest('/hotels');
+            document.getElementById('hotels-list').innerHTML = hotels.map(h => `
+                <tr>
+                    <td><img src="${h.imageUrl}" style="width:40px; height:40px; border-radius:8px; object-fit:cover;"></td>
+                    <td><strong>${h.name}</strong></td>
+                    <td><span style="opacity:0.7">${h.location}</span></td>
+                    <td><span style="background:rgba(255,255,255,0.1); padding:2px 8px; border-radius:4px;">${h.rooms ? h.rooms.length : 0}</span></td>
+                    <td><button class="btn-glass" style="padding:4px 10px; font-size:0.8rem;" onclick="openRoomModal(${h.id}, '${h.name}')">+ Inventory</button></td>
+                </tr>
+            `).join('');
+        }
+
+        async function loadUsers() {
+            const users = await apiRequest('/admin/users');
+            document.getElementById('users-list').innerHTML = users.map(u => `
+                <tr>
+                    <td>#${u.id}</td>
+                    <td><div style="display:flex; align-items:center; gap:10px;"><img src="https://ui-avatars.com/api/?name=${u.username}&background=random" style="width:30px; border-radius:50%"> ${u.username}</div></td>
+                    <td>${u.email}</td>
+                    <td><span style="color:${u.role === 'ADMIN' ? '#fbbf24' : '#fff'}">${u.role}</span></td>
+                    <td><span style="color:#10b981">● Active</span></td>
+                </tr>
+            `).join('');
+        }
+
+        function initCharts() {
+            // Revenue Chart
+            new Chart(document.getElementById('revenueChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Rooms', 'Services', 'Events'],
+                    datasets: [{
+                        data: [70, 20, 10],
+                        backgroundColor: ['#fbbf24', '#f59e0b', '#d97706'],
+                        borderWidth: 0
+                    }]
+                },
+                options: { plugins: { legend: { position: 'bottom', labels: { color: 'white' } } } }
+            });
+
+            // Trends Chart
+            new Chart(document.getElementById('bookingChart'), {
+                type: 'line',
+                data: {
+                    labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
+                    datasets: [{
+                        label: 'Bookings',
+                        data: [12, 19, 3, 5, 2, 3],
+                        borderColor: '#fbbf24',
+                        tension: 0.4,
+                        fill: true,
+                        backgroundColor: 'rgba(251, 191, 36, 0.1)'
+                    }]
+                },
+                options: {
+                    scales: {
+                        y: { ticks: { color: 'rgba(255,255,255,0.6)' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                        x: { ticks: { color: 'rgba(255,255,255,0.6)' }, grid: { display: false } }
+                    },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        /* Modal Helpers (Same logic) */
+        function openHotelModal() { document.getElementById('hotelModal').style.display = 'block'; }
+        function openRoomModal(id) { document.getElementById('r-hotel-id').value = id; document.getElementById('roomModal').style.display = 'block'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        async function handleAddHotel(e) { /* Same logic as before */ e.preventDefault(); const h = { name: document.getElementById('h-name').value, location: document.getElementById('h-location').value, description: document.getElementById('h-desc').value, amenities: document.getElementById('h-amenities').value, imageUrl: document.getElementById('h-image').value }; await apiRequest('/hotels', 'POST', h); loadHotels(); closeModal('hotelModal'); }
+        async function handleAddRoom(e) { /* Same logic */ e.preventDefault(); const r = { roomType: document.getElementById('r-type').value, price: document.getElementById('r-price').value, roomNumber: document.getElementById('r-number').value, imageUrl: document.getElementById('r-image').value, available: true }; await apiRequest(`/hotels/${document.getElementById('r-hotel-id').value}/rooms`, 'POST', r); loadHotels(); closeModal('roomModal'); }
+        window.onclick = function (e) { if (e.target.classList.contains('modal')) e.target.style.display = 'none'; }
+    </script>
+</body>
+
+</html>

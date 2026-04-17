@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hotel Details - LuxeStays</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css" />
+    <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+</head>
+
+<body>
+    <nav>
+        <a href="index.html" class="logo">LuxeStays</a>
+        <div class="nav-links" id="nav-links"></div>
+    </nav>
+
+    <div class="container">
+        <div id="hotel-info" class="hero" style="text-align: left; background: white; border: 1px solid #ddd;">
+            <h1>Loading...</h1>
+        </div>
+
+        <h3>Available Rooms</h3>
+        <div class="grid" id="rooms-grid">
+            <!-- Rooms loaded here -->
+        </div>
+    </div>
+
+    <!-- Booking Modal -->
+    <div id="booking-modal"
+        style="position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000;">
+        <div class="card" style="width: 400px; position: relative;">
+            <span onclick="closeModal()"
+                style="position: absolute; right: 15px; top: 10px; cursor: pointer; font-size: 1.5rem;">&times;</span>
+            <h2>Book Room</h2>
+            <form onsubmit="confirmBooking(event)">
+                <label>Check-in Date</label>
+                <input type="date" id="checkin" required>
+                <label>Check-out Date</label>
+                <input type="date" id="checkout" required>
+                <button type="submit" class="btn btn-primary" style="width: 100%">Confirm Booking</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 360 View Modal -->
+    <div id="panorama-modal"
+        style="position: fixed; top:0; left:0; width:100%; height:100%; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 2000;">
+        <div
+            style="width: 90%; height: 80%; position: relative; background: #000; border-radius: 8px; overflow: hidden; box-shadow: 0 0 20px rgba(0,0,0,0.5);">
+            <span onclick="closePanorama()"
+                style="position: absolute; right: 20px; top: 10px; cursor: pointer; color: white; font-size: 2rem; z-index: 2001; text-shadow: 0 0 5px black;">&times;</span>
+            <div id="panorama" style="width: 100%; height: 100%;"></div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        updateNav();
+        const urlParams = new URLSearchParams(window.location.search);
+        const hotelId = urlParams.get('id');
+        let selectedRoomId = null;
+
+        if (!hotelId) window.location.href = 'index.html';
+
+        loadHotelDetails();
+
+        async function loadHotelDetails() {
+            try {
+                const hotel = await apiRequest(`/hotels/${hotelId}`);
+                document.getElementById('hotel-info').innerHTML = `
+                    <h1>${hotel.name}</h1>
+                    <p>📍 ${hotel.location}</p>
+                    <p>${hotel.description}</p>
+                    <p><strong>Amenities:</strong> ${hotel.amenities}</p>
+                `;
+
+                const rooms = await apiRequest(`/hotels/${hotelId}/rooms`);
+                const roomsGrid = document.getElementById('rooms-grid');
+
+                if (rooms.length === 0) {
+                    roomsGrid.innerHTML = '<p>No rooms available at this hotel.</p>';
+                    return;
+                }
+
+                roomsGrid.innerHTML = rooms.map(room => `
+                    <div class="card room-card" style="padding:0; overflow:hidden;">
+                        <img src="${room.imageUrl || 'https://via.placeholder.com/400x250?text=Luxury+Room'}" alt="${room.roomType}" class="room-image" style="width:100%; height:200px; object-fit:cover;">
+                        <div class="room-details" style="padding:1.5rem;">
+                            <h4>${room.roomType}</h4>
+                            <p class="price">$${room.price} / night</p>
+                            <div style="display:flex; gap:10px; margin-top:1rem;">
+                                ${room.panoramaUrl ? `<button class="btn" style="flex:1; background:#0f172a;" onclick="openPanorama('${room.panoramaUrl}')"><i class="fas fa-cube"></i> 360° View</button>` : ''}
+                                ${room.available ?
+                        `<button class="btn btn-primary" style="flex:1;" onclick="openBookingModal(${room.id})">Book Now</button>` :
+                        `<button class="btn" disabled style="flex:1; background: #ccc; cursor: not-allowed">Unavailable</button>`}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+
+            } catch (err) {
+                console.error(err);
+                alert('Failed to load hotel details');
+            }
+        }
+
+        // Panorama Logic
+        function openPanorama(url) {
+            document.getElementById('panorama-modal').style.display = 'flex';
+            pannellum.viewer('panorama', {
+                "type": "equirectangular",
+                "panorama": url,
+                "autoLoad": true,
+                "autoRotate": -2
+            });
+        }
+
+        function closePanorama() {
+            document.getElementById('panorama-modal').style.display = 'none';
+            document.getElementById('panorama').innerHTML = ''; // Clear viewer
+        }
+
+        function openBookingModal(roomId) {
+            if (!state.user) {
+                alert('Please login to book a room');
+                window.location.href = 'login.html';
+                return;
+            }
+            selectedRoomId = roomId;
+            document.getElementById('booking-modal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('booking-modal').style.display = 'none';
+        }
+
+        async function confirmBooking(e) {
+            e.preventDefault();
+            const checkInDate = document.getElementById('checkin').value;
+            const checkOutDate = document.getElementById('checkout').value;
+
+            try {
+                await apiRequest('/bookings', 'POST', {
+                    userId: state.user.id,
+                    roomId: selectedRoomId,
+                    checkInDate,
+                    checkOutDate
+                });
+                alert('Booking Confirmed!');
+                closeModal();
+                // Refresh room availability
+                loadHotelDetails();
+            } catch (err) {
+                alert(err.message);
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Dashboard - LuxeStays</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+
+<body>
+    <div class="dashboard-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>LuxeStays</h2>
+            </div>
+            <ul class="sidebar-menu">
+                <li class="active"><a href="#"><i class="fas fa-home"></i> Overview</a></li>
+                <li><a href="index.html"><i class="fas fa-search"></i> Browse Hotels</a></li>
+                <li><a href="#" onclick="showProfile()"><i class="fas fa-user"></i> My Profile</a></li>
+                <li><a href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+            </ul>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="top-bar">
+                <h1>Welcome back, <span id="user-name">User</span></h1>
+                <div class="user-profile">
+                    <img src="https://ui-avatars.com/api/?name=User" alt="Profile" id="profile-img">
+                </div>
+            </header>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="icon"><i class="fas fa-suitcase"></i></div>
+                    <div class="info">
+                        <h3>Total Bookings</h3>
+                        <p id="total-bookings">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon"><i class="fas fa-clock"></i></div>
+                    <div class="info">
+                        <h3>Active Stays</h3>
+                        <p id="active-stays">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="icon"><i class="fas fa-tags"></i></div>
+                    <div class="info">
+                        <h3>Total Spent</h3>
+                        <p id="total-spent">$0</p>
+                    </div>
+                </div>
+            </div>
+
+            <section class="recent-bookings">
+                <h2>Real-Time Bookings</h2>
+                <div class="table-container">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Hotel</th>
+                                <th>Room</th>
+                                <th>Dates</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bookings-list">
+                            <!-- Populated via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Real-time polling
+        if (!state.user) {
+            window.location.href = 'login.html';
+        } else {
+            document.getElementById('user-name').textContent = state.user.username;
+            document.getElementById('profile-img').src = `https://ui-avatars.com/api/?name=${state.user.username}&background=random`;
+
+            // Initial load
+            loadDashboardData();
+
+            // Poll every 5 seconds
+            setInterval(loadDashboardData, 5000);
+        }
+
+        async function loadDashboardData() {
+            try {
+                const bookings = await apiRequest('/bookings/my-bookings');
+                updateStats(bookings);
+                renderBookings(bookings);
+            } catch (err) {
+                console.error("Polling error:", err);
+            }
+        }
+
+        function updateStats(bookings) {
+            document.getElementById('total-bookings').textContent = bookings.length;
+
+            const active = bookings.filter(b => b.status === 'CREATED' || b.status === 'CONFIRMED' || b.status === 'CHECKED_IN').length;
+            document.getElementById('active-stays').textContent = active;
+
+            const spent = bookings
+                .filter(b => b.status !== 'CANCELLED')
+                .reduce((sum, b) => sum + (b.totalPrice || 0), 0);
+            document.getElementById('total-spent').textContent = '$' + spent.toFixed(2);
+        }
+
+        function renderBookings(bookings) {
+            const list = document.getElementById('bookings-list');
+            if (bookings.length === 0) {
+                list.innerHTML = '<tr><td colspan="5" style="text-align:center;">No bookings found. <a href="index.html">Book now!</a></td></tr>';
+                return;
+            }
+
+            list.innerHTML = bookings.map(b => `
+                <tr>
+                    <td>
+                        <div class="hotel-info" style="display: flex; align-items: center; gap: 10px;">
+                            <img src="${b.room.imageUrl || 'https://via.placeholder.com/60?text=Room'}" 
+                                 style="width: 60px; height: 60px; border-radius: 6px; object-fit: cover; box-shadow: 0 2px 5px rgba(0,0,0,0.1);" 
+                                 alt="Room Image">
+                            <div>
+                                <strong>${b.room.hotel.name}</strong>
+                                <small style="display:block; color:#64748b;">${b.bookingReference}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td>${b.room.roomType}</td>
+                    <td>${b.checkInDate} <br>to<br> ${b.checkOutDate}</td>
+                    <td><span class="status-badge status-${b.status.toLowerCase()}">${b.status}</span></td>
+                    <td>
+                    <td>
+                        <div style="display:flex; gap:5px;">
+                            ${b.status === 'CREATED' ?
+                    `<button class="btn btn-primary btn-sm" onclick="handlePayment(${b.id})" style="background:#10b981;">Pay Now</button>` : ''}
+                            ${b.status !== 'CANCELLED' && b.status !== 'COMPLETED' ?
+                    `<button class="btn-cancel" onclick="cancelBooking(${b.id})">Cancel</button>` :
+                    '<span style="color:#aaa;">-</span>'}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function handlePayment(bookingId) {
+            try {
+                // 1. Initiate
+                const payment = await apiRequest(`/payments/initiate/${bookingId}`, 'POST');
+
+                // 2. Complete (Simulated Gateway)
+                await apiRequest(`/payments/complete/${payment.id}`, 'POST');
+
+                alert('Payment Successful! Your room is confirmed.');
+                loadDashboardData();
+            } catch (err) {
+                console.error(err);
+                alert('Payment Failed: ' + err.message);
+            }
+        }
+
+        async function cancelBooking(id) {
+            if (!confirm('Are you sure?')) return;
+            try {
+                await apiRequest(`/bookings/${id}/cancel`, 'POST');
+                loadDashboardData(); // Immediate update
+            } catch (err) {
+                alert(err.message);
+            }
+        }
+
+        // Profile Modal Logic
+        function showProfile() {
+            const modal = document.createElement('div');
+            modal.style.cssText = 'position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:1000; display:flex; justify-content:center; align-items:center;';
+            modal.innerHTML = `
+                <div style="background:white; padding:2rem; border-radius:12px; width:90%; max-width:400px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.2);">
+                    <img src="https://ui-avatars.com/api/?name=${state.user.username}&background=random&size=128" style="border-radius:50%; margin-bottom:1rem; box-shadow:0 5px 15px rgba(0,0,0,0.1);">
+                    <h2 style="margin-bottom:0.5rem; color:#1e293b;">${state.user.username}</h2>
+                    <p style="color:#64748b; margin-bottom:0.5rem;">${state.user.email}</p>
+                    <span class="status-badge status-completed" style="display:inline-block; margin-bottom:1.5rem;">${state.user.role}</span>
+                    <button class="btn btn-primary" style="width:100%;" onclick="this.closest('div').parentElement.remove()">Close</button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+    </script>
+</body>
+
+</html>
